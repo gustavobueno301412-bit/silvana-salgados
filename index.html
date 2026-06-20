@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Salgados da Silvana 🥟</title>
+    <style>
+        :root { --bg: #1a1a1a; --gold: #d4af37; --text: #f4f4f4; }
+        body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        header { text-align: center; color: var(--gold); border-bottom: 2px solid var(--gold); width: 100%; padding-bottom: 20px; margin-bottom: 20px; }
+       
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; width: 100%; max-width: 450px; }
+        .tab-btn { flex: 1; padding: 12px; background: #333; color: var(--gold); border: 1px solid var(--gold); border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .tab-btn.active { background: var(--gold); color: #000; }
+
+        .card { background: #2d2d2d; border: 1px solid var(--gold); border-radius: 12px; padding: 15px; margin: 10px 0; width: 100%; max-width: 450px; display: flex; align-items: center; gap: 15px; }
+        .card img { width: 70px; height: 70px; object-fit: cover; border-radius: 8px; }
+        .card strong { flex-grow: 1; font-size: 1.1em; }
+       
+        #cart-list { margin: 20px 0; padding: 15px; border-top: 1px solid #444; width: 100%; max-width: 450px; }
+        .cart-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 1.1em; }
+        .btn-trash { background: #ff4d4d; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+
+        #checkout-area { background: #222; padding: 20px; border-radius: 15px; margin-top: 20px; border-top: 3px solid var(--gold); width: 100%; max-width: 450px; }
+        #resumo-valores { margin-top: 15px; border-top: 1px solid #444; padding-top: 10px; font-size: 1.1em; }
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border-radius: 5px; border: 1px solid #444; background: #333; color: white; box-sizing: border-box; }
+        .btn-main { background: var(--gold); color: #000; border: none; padding: 15px; border-radius: 5px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <header><h1>🥟 Salgados da Silvana 🥟</h1></header>
+
+    <div class="tabs">
+        <button class="tab-btn active" id="btn-encomenda" onclick="setCat('encomenda')">📋 Encomendas</button>
+        <button class="tab-btn" id="btn-pronta" onclick="setCat('pronta_entrega')">🔥 Pronta Entrega</button>
+    </div>
+
+    <main id="app"><div id="loader">Carregando cardápio... 🔄</div></main>
+
+    <div id="checkout-area">
+        <h3>🛒 Seu Pedido</h3>
+        <div id="cart-list"></div>
+       
+        <div id="resumo-valores">
+            <p style="margin: 5px 0;">Subtotal: R$ <span id="cart-subtotal">0.00</span></p>
+            <p style="margin: 5px 0;">Taxa de Entrega: R$ <span id="cart-taxa">0.00</span></p>
+            <p style="margin: 5px 0;"><strong>Total Geral: R$ <span id="cart-price">0.00</span></strong></p>
+        </div>
+       
+        <input type="text" id="input-nome" placeholder="👤 Seu Nome">
+        <select id="select-metodo" onchange="calcular()">
+            <option value="Retirada">🏃 Retirar no local</option>
+            <option value="Entrega">🛵 Entrega</option>
+        </select>
+        <input type="text" id="input-endereco" placeholder="🏠 Endereço de Entrega" style="display:none;">
+        <select id="select-pagamento">
+            <option value="">🖨️ Forma de Pagamento</option>
+            <option value="Cartão">Cartão 💳</option>
+            <option value="Dinheiro">Dinheiro 💰</option>
+            <option value="Pix">Pix 🔑</option>
+        </select>
+
+        <button class="btn-main" onclick="enviarWhatsApp()">Finalizar Pedido ✅</button>
+    </div>
+
+    <script>
+        // CONFIGURAÇÕES FIXAS
+        const WHATSAPP_CLIENTE = '5512997379480';
+        const TAXA_ENTREGA = 5.00; // <- ALTERE ESTE VALOR AQUI QUANDO PRECISAR
+       
+        const URL_API = 'https://script.google.com/macros/s/AKfycbwOtlnrOkSfuJlseQxZ60WXFP38CGIsdOMyq2Bb9MMI-AvUmqCZKj7BXILdTejh1D5wkQ/exec';
+       
+        let dados = { produtos: [] }; // Não precisamos mais de configuracoes da API
+        let carrinho = {};
+        let catAtual = 'encomenda';
+
+        async function init() {
+            try {
+                const res = await fetch(URL_API);
+                const json = await res.json();
+                dados.produtos = json.produtos; // Puxa só os produtos
+                document.getElementById('loader').style.display = 'none';
+                render();
+            } catch(e) { document.getElementById('loader').innerText = "Erro ao conectar com API. ⚠️"; }
+        }
+
+        function setCat(c) {
+            catAtual = c;
+            document.getElementById('btn-encomenda').className = 'tab-btn' + (c==='encomenda'?' active':'');
+            document.getElementById('btn-pronta').className = 'tab-btn' + (c==='pronta_entrega'?' active':'');
+            render();
+        }
+
+        function render() {
+            const app = document.getElementById('app'); app.innerHTML = '';
+            dados.produtos.filter(p => p.categoria === catAtual).forEach(item => {
+                if(catAtual === 'pronta_entrega' && (!carrinho[item.id] || carrinho[item.id] < 50)) {
+                    carrinho[item.id] = 50;
+                }
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `<img src="${item.url_imagens}"><strong>${item.nome}</strong>
+                                 <button onclick="change(${item.id}, -1)">➖</button>
+                                 <span id="q-${item.id}" style="margin:0 10px">${carrinho[item.id] || 0}</span>
+                                 <button onclick="change(${item.id}, 1)">➕</button>`;
+                app.appendChild(div);
+            });
+            calcular();
+        }
+
+        function change(id, delta) {
+            let valAtual = carrinho[id] || 0;
+            if (catAtual === 'pronta_entrega') {
+                carrinho[id] = Math.max(50, valAtual + delta);
+            } else {
+                carrinho[id] = Math.max(0, valAtual + delta);
+            }
+            render();
+        }
+
+        function removeItem(id) { carrinho[id] = 0; render(); }
+
+        function calcular() {
+            const isEntrega = document.getElementById('select-metodo').value === 'Entrega';
+            document.getElementById('input-endereco').style.display = isEntrega ? 'block' : 'none';
+           
+            const listDiv = document.getElementById('cart-list'); listDiv.innerHTML = '';
+            let qtdTotal = 0;
+            let subtotal = 0;
+           
+            dados.produtos.forEach(item => {
+                if (carrinho[item.id] > 0) {
+                    qtdTotal += carrinho[item.id];
+                    listDiv.innerHTML += `<div class="cart-item">
+                                        <span>${item.nome} (x${carrinho[item.id]})</span>
+                                        <button class="btn-trash" onclick="removeItem(${item.id})">🗑️</button>
+                                    </div>`;
+                   
+                    let p50 = parseFloat(item.preco_50) || 35.00;
+                    let p100 = parseFloat(item.preco_100) || 65.00;
+                   
+                    let unitPrice = (catAtual === 'encomenda') ? (p100 / 100) : ((qtdTotal >= 100) ? (p100 / 100) : (p50 / 50));
+                    subtotal += (carrinho[item.id] * unitPrice);
+                }
+            });
+
+            // Lógica simples e direta
+            let taxa = isEntrega ? TAXA_ENTREGA : 0;
+            let totalGeral = subtotal + taxa;
+           
+            document.getElementById('cart-subtotal').innerText = subtotal.toFixed(2);
+            document.getElementById('cart-taxa').innerText = taxa.toFixed(2);
+            document.getElementById('cart-price').innerText = totalGeral.toFixed(2);
+           
+            return { qtdTotal, totalGeral, subtotal, taxa };
+        }
+
+        function enviarWhatsApp() {
+            const { qtdTotal, totalGeral, subtotal, taxa } = calcular();
+            if (catAtual === 'encomenda' && qtdTotal < 100) { alert("⚠️ Mínimo de 100 unidades!"); return; }
+            if (catAtual === 'pronta_entrega' && qtdTotal < 50) { alert("⚠️ Mínimo de 50 unidades!"); return; }
+           
+            let nome = document.getElementById('input-nome').value;
+            let pag = document.getElementById('select-pagamento').value;
+            let metodo = document.getElementById('select-metodo').value;
+            let end = document.getElementById('input-endereco').value;
+
+            if(!nome || (metodo==='Entrega' && !end) || !pag) { alert("Preencha Nome, Pagamento e Endereço! 📋"); return; }
+
+            let msg = `🥟 *NOVO PEDIDO - ${catAtual.toUpperCase()}* %0A%0A`;
+            msg += `👤 *Cliente:* ${nome}%0A`;
+            msg += `💳 *Pagamento:* ${pag}%0A`;
+            msg += `🛵 *Método:* ${metodo}%0A`;
+            if(metodo === 'Entrega') msg += `🏠 *Endereço:* ${end}%0A`;
+            msg += `%0A📋 *Itens:* %0A`;
+            dados.produtos.forEach(i => { if(carrinho[i.id] > 0) msg += `• ${i.nome}: ${carrinho[i.id]} un%0A`; });
+           
+            msg += `%0A--------------------%0A`;
+            msg += `💰 *Subtotal:* R$ ${subtotal.toFixed(2)}%0A`;
+            msg += `🚚 *Taxa:* R$ ${taxa.toFixed(2)}%0A`;
+            msg += `✅ *Total Geral:* R$ ${totalGeral.toFixed(2)}`;
+
+            window.location.href = `https://wa.me/${WHATSAPP_CLIENTE}?text=${msg}`;
+        }
+        init();
+    </script>
+</body>
+</html>
+
+ 
