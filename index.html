@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Salgados da Silvana 🥟</title>
+    <title>🥟 Salgados Pedido 🥟</title>
     <style>
         :root { --bg: #1a1a1a; --gold: #d4af37; --text: #f4f4f4; }
         body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; }
@@ -32,7 +32,7 @@
 </head>
 <body>
 
-    <header><h1>🥟 Salgados da Silvana 🥟</h1></header>
+    <header><h1>🥟 Silvana e Lucia Braga Salgados 🥟</h1></header>
 
     <div class="tabs">
         <button class="tab-btn active" id="btn-encomenda" onclick="setCat('encomenda')">📋 Encomendas</button>
@@ -52,6 +52,13 @@
         </div>
        
         <input type="text" id="input-nome" placeholder="👤 Seu Nome">
+       
+        <select id="select-atendente">
+            <option value="">👤 Escolher Atendente</option>
+            <option value="5512997379480">Silvana 👩🏻‍🍳</option>
+            <option value="5512988346006">Lúcia Braga 👩🏻‍🍳</option>
+        </select>
+
         <select id="select-metodo" onchange="calcular()">
             <option value="Retirada">🏃 Retirar no local</option>
             <option value="Entrega">🛵 Entrega</option>
@@ -69,8 +76,7 @@
 
     <script>
         // --- CONFIGURAÇÕES ---
-        const WHATSAPP_CLIENTE = '5512997379480';
-        const TAXA_ENTREGA = 5.00; // Altere este valor quando precisar
+        const TAXA_ENTREGA = 5.00;
        
         const URL_API = 'https://script.google.com/macros/s/AKfycbwOtlnrOkSfuJlseQxZ60WXFP38CGIsdOMyq2Bb9MMI-AvUmqCZKj7BXILdTejh1D5wkQ/exec';
        
@@ -106,9 +112,9 @@
                 const div = document.createElement('div');
                 div.className = 'card';
                 div.innerHTML = `<img src="${item.url_imagens}"><strong>${item.nome}</strong>
-                                 <button onclick="change(${item.id}, -1)">➖</button>
-                                 <span id="q-${item.id}" style="margin:0 10px">${carrinho[item.id] || 0}</span>
-                                 <button onclick="change(${item.id}, 1)">➕</button>`;
+                                   <button onclick="change(${item.id}, -1)">➖</button>
+                                   <span id="q-${item.id}" style="margin:0 10px">${carrinho[item.id] || 0}</span>
+                                   <button onclick="change(${item.id}, 1)">➕</button>`;
                 app.appendChild(div);
             });
             calcular();
@@ -138,9 +144,9 @@
                 if (carrinho[item.id] > 0) {
                     qtdTotal += carrinho[item.id];
                     listDiv.innerHTML += `<div class="cart-item">
-                                        <span>${item.nome} (x${carrinho[item.id]})</span>
-                                        <button class="btn-trash" onclick="removeItem(${item.id})">🗑️</button>
-                                    </div>`;
+                                            <span>${item.nome} (x${carrinho[item.id]})</span>
+                                            <button class="btn-trash" onclick="removeItem(${item.id})">🗑️</button>
+                                        </div>`;
                    
                     let p50 = parseFloat(item.preco_50) || 35.00;
                     let p100 = parseFloat(item.preco_100) || 65.00;
@@ -162,7 +168,9 @@
 
         function enviarWhatsApp() {
             const { qtdTotal, totalGeral, subtotal, taxa } = calcular();
+            const telAtendente = document.getElementById('select-atendente').value;
            
+            if (!telAtendente) { alert("⚠️ Escolha uma atendente para enviar o pedido!"); return; }
             if (catAtual === 'encomenda' && qtdTotal < 100) { alert("⚠️ Mínimo de 100 unidades!"); return; }
             if (catAtual === 'pronta_entrega' && qtdTotal < 50) { alert("⚠️ Mínimo de 50 unidades!"); return; }
            
@@ -186,7 +194,7 @@
             msg += `🚚 *Taxa:* R$ ${taxa.toFixed(2)}%0A`;
             msg += `✅ *Total Geral:* R$ ${totalGeral.toFixed(2)}`;
 
-            window.location.href = `https://wa.me/${WHATSAPP_CLIENTE}?text=${msg}`;
+            window.location.href = `https://wa.me/${telAtendente}?text=${msg}`;
         }
         init();
     </script>
